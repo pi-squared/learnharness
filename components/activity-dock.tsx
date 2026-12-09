@@ -1,5 +1,7 @@
 "use client";
 
+import { appFetch as fetch, appPath } from "@/lib/app-path";
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIcon, BotIcon, FileTextIcon, PenToolIcon, PlayIcon, SearchIcon, SquareIcon, WaypointsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -530,7 +532,7 @@ function ActivityBlobRow({
 							</div>
 						)}
 						{blob.sessionId && (
-							<a href={`/chat/${encodeURIComponent(blob.sessionId)}`} className="text-primary hover:underline">
+							<a href={appPath(`/chat/${encodeURIComponent(blob.sessionId)}`)} className="text-primary hover:underline">
 								Open session →
 							</a>
 						)}

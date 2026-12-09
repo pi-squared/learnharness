@@ -1,5 +1,7 @@
 "use client";
 
+import { appFetch as fetch } from "@/lib/app-path";
+
 /** #451's single floating/docked companion, backed by #487's durable service.
  * Closing detaches a view; messages are already saved, and returning can
  * subscribe to a still-running answer. No close-time commits or tutor notes. */

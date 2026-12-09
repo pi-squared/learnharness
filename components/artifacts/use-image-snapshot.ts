@@ -1,5 +1,7 @@
 "use client";
 
+import { appFetch as fetch } from "@/lib/app-path";
+
 import { useContext, useEffect, useState } from "react";
 import { ChatActionsContext } from "@/components/chat";
 import type { ImageSnapshot } from "@/src/core";

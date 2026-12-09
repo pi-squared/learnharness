@@ -1,5 +1,6 @@
 "use client";
 
+import { appFetch as fetch, appPath } from "@/lib/app-path";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { PanelRightClose, Puzzle, Search, X } from "lucide-react";
 import { HostDialog } from "@/components/host-dialog";
@@ -196,7 +197,7 @@ function PluginReadme({ id, sha256 }: { id: string; sha256: string }) {
 	return <div data-testid="community-plugin-readme" className="min-w-0 break-words space-y-4">
 		<CatalogReadmeMarkdown markdown={snapshot.markdown} baseHref={baseHref} imageHref={value => {
 			const path = communityReadmeImagePath(snapshot.repository, source, value);
-			if (path && snapshot.images?.includes(path)) return `/api/plugin-catalog/${encodeURIComponent(id)}/image?${new URLSearchParams({ sha256, repository: snapshot.repository, commit: source.commit, readmePath: source.path, path })}`;
+			if (path && snapshot.images?.includes(path)) return appPath(`/api/plugin-catalog/${encodeURIComponent(id)}/image?${new URLSearchParams({ sha256, repository: snapshot.repository, commit: source.commit, readmePath: source.path, path })}`);
 		}} />
 		<p className="text-xs text-muted-foreground"><a className={pluginLinkClass} href={baseHref} target="_blank" rel="noreferrer">README source</a>{!pinnedGithub && <> · <a className={pluginLinkClass} href="https://learnharness.ai/community-plugins/README-LICENSES.txt" target="_blank" rel="noreferrer">README licenses</a></>}</p>
 	</div>;

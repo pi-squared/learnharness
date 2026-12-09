@@ -2,6 +2,7 @@
  * its existing main-process owner; a broken desktop IPC channel cannot fall
  * back to these files. One server process must own each configured auth dir. */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { appPath } from "../../lib/app-path.ts";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { AUTH_FILE } from "../../config.ts";
@@ -79,7 +80,7 @@ export function createWebSubscriptionOwner(options: {
 					? async () => generation === chatGPTLaunch && (await chatgpt.status()).pending === true
 					: async () => (await native.status()).some((status: { providerId: string; interaction?: { attemptId: string; browser?: { id: string } } }) => status.providerId === providerId && status.interaction?.attemptId === command.attemptId && status.interaction?.browser?.id === command.actionId);
 				actions.set(id, { target, origin, scope, expires: Date.now() + 180000, current });
-				browserAction = `/api/subscriptions/browser?id=${id}`;
+				browserAction = appPath(`/api/subscriptions/browser?id=${id}`);
 			}
 			return { value, ...(browserAction ? { browserAction } : {}) };
 		},

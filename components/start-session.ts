@@ -1,3 +1,5 @@
+
+import { appFetch as fetch } from "@/lib/app-path";
 import { clearOpeningPrompt, OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "./opening-prompt";
 
 interface SessionCreation {

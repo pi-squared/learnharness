@@ -1,3 +1,5 @@
+
+import { appPath } from "@/lib/app-path";
 import type {
 	PluginAction, PluginCleanup, PluginFrontendContext, PluginFrontendModule, PluginInfo,
 	PluginNotification, PluginView, ServerEvent, PluginCodeBlockRenderer, PluginToolRenderer,
@@ -89,7 +91,7 @@ export function pluginViewPath(pluginId: string, viewId: string): string {
 	return `/plugins/${encodeURIComponent(pluginId)}/${encodeURIComponent(viewId)}`;
 }
 export function pluginAssetUrl(info: PluginInfo, path: string): string {
-	return `/api/plugins/${encodeURIComponent(info.id)}/assets/${encodeURIComponent(path)}?revision=${encodeURIComponent(info.revision)}`;
+	return appPath(`/api/plugins/${encodeURIComponent(info.id)}/assets/${encodeURIComponent(path)}?revision=${encodeURIComponent(info.revision)}`);
 }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
