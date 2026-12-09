@@ -1,5 +1,7 @@
 "use client";
 
+import { appFetch as fetch, appPath, stripAppPath } from "@/lib/app-path";
+
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { SERVER_EVENT_TYPES, type PluginFrontendModule, type ServerEvent } from "@/src/core";
@@ -55,7 +57,7 @@ export async function importPluginModule(url: string): Promise<PluginFrontendMod
 		window.__lhPluginLoader ??= new Promise<void>((resolve, reject) => {
 			const script = document.createElement("script");
 			script.type = "module";
-			script.src = "/plugin-loader.js";
+			script.src = appPath("/plugin-loader.js");
 			script.onload = () => {
 				if (window.__lhImportPlugin) resolve();
 				else reject(new Error("Plugin module loader did not initialize"));
@@ -81,7 +83,7 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
 			window.__lhPluginWindow = createPluginWindowOwner({
 				reservedCodeBlockLanguages: [BUILTIN_MERMAID_LANGUAGE], reservedToolNames: reservedToolRendererNames(),
 				fetch: (...args) => fetch(...args), importModule: importPluginModule,
-				pathname: () => window.location.pathname, navigate: path => routerRef.current.push(path),
+				pathname: () => stripAppPath(window.location.pathname), navigate: path => routerRef.current.push(path),
 				openSettings: pluginId => window.dispatchEvent(new CustomEvent("lh:open-plugin-settings", { detail: pluginId })),
 				style: (url, onError) => {
 					const link = document.createElement("link");

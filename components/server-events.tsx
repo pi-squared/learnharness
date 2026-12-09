@@ -1,5 +1,7 @@
 "use client";
 
+import { appPath } from "@/lib/app-path";
+
 /**
  * THE NOTIFICATION CHANNEL'S CLIENT HALF (push-architecture slice 3,
  * 2026-10-02): ONE EventSource("/api/events") per open window, held for
@@ -36,7 +38,7 @@ export interface NotifySource {
 }
 
 export function openEventsChannel(): NotifySource {
-	const es = new EventSource("/api/events");
+	const es = new EventSource(appPath("/api/events"));
 	return {
 		close: () => es.close(),
 		onOpen: (cb) => {

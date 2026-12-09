@@ -213,7 +213,7 @@ export function mountSheet(container: HTMLElement, ctx: PluginFrontendContext, s
   };
   const down = (event: PointerEvent) => {
     const rightButton = event.pointerType === "mouse" && event.button === 2;
-    if (preparing || failure || !state.draft || pointerId !== undefined || event.pointerType === "touch" ||
+    if (preparing || failure || !state.draft || pointerId !== undefined ||
       (event.pointerType !== "pen" && event.button !== 0 && !rightButton)) return;
     event.preventDefault(); viewport.focus({ preventScroll: true });
     pointerId = event.pointerId; canvas.setPointerCapture(event.pointerId);

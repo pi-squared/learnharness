@@ -1,5 +1,7 @@
 "use client";
 
+import { appFetch as fetch, appPath } from "@/lib/app-path";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
@@ -15,9 +17,8 @@ export { isDictationActive } from "@/components/dictation-state";
  *
  * Architecture (docs/research/stt.md): the renderer captures mic audio in
  * an AudioWorklet (public/worklets/pcm-capture.js → linear16 16kHz mono),
- * opens the Deepgram streaming WebSocket DIRECTLY (audio never loops
- * through our server) with a short-lived token minted by /api/stt/token
- * (the real key stays server-side), and streams frames while it listens.
+ * streams frames over the deployment's dictation relay or directly to
+ * Deepgram with a short-lived token minted by /api/stt/token.
  * Finals append into the PRIMARY INPUT (see below).
  *
  * Ported patterns from the owner's pi `dictate` extension (his words:
@@ -197,6 +198,15 @@ export function createWarmMinter(
 }
 
 const warmTokens = createWarmMinter(mintFreshToken);
+const useDictationRelay = process.env.NEXT_PUBLIC_LH_DICTATION_RELAY === "1";
+
+function dictationSocket(language: DictationLanguage, token: string | undefined): WebSocket {
+	if (token !== undefined) return new WebSocket(deepgramListenUrl(language), ["bearer", token]);
+	const url = new URL(appPath("/api/stt/stream"), window.location.origin);
+	url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+	url.searchParams.set("language", language);
+	return new WebSocket(url);
+}
 
 /* Persistent capture graph (mitigation C, owner 2026-09-27): one
  * app-lifetime AudioContext + a module-load memo. Created under the
@@ -208,7 +218,7 @@ let workletModule: Promise<void> | null = null;
 function ensureAudioGraph(): { ctx: AudioContext; module: Promise<void> } {
 	if (!sharedCtx) sharedCtx = new AudioContext({ sampleRate: 16000 });
 	if (!workletModule) {
-		workletModule = sharedCtx.audioWorklet.addModule("/worklets/pcm-capture.js").catch((e: unknown) => {
+		workletModule = sharedCtx.audioWorklet.addModule(appPath("/worklets/pcm-capture.js")).catch((e: unknown) => {
 			workletModule = null; // failed load: retry next run
 			throw e;
 		});
@@ -455,7 +465,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 				if (failed) waiter.reject(failed.error);
 				else waiter.resolve();
 			}
-			if (warmNext) warmTokens.refresh();
+			if (warmNext && !useDictationRelay) warmTokens.refresh();
 		};
 		if (appended && typeof (appended as PromiseLike<unknown>).then === "function") {
 			appendPendingRef.current = true;
@@ -467,11 +477,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 
 	/** Open the Deepgram socket and wire its messages. `gen` guards staleness. */
 	const openSocket = useCallback(
-		(gen: number, token: string, language: DictationLanguage) => {
-			// Minted JWTs authenticate via the "bearer" subprotocol — ["token",
-			// jwt] is rejected at the handshake (verified live; "token" is for
-			// raw API keys only, as in the owner's pi dictate extension).
-			const ws = new WebSocket(deepgramListenUrl(language), ["bearer", token]);
+		(gen: number, token: string | undefined, language: DictationLanguage) => {
+			const ws = dictationSocket(language, token);
 			wsRef.current = ws;
 
 			ws.addEventListener("open", () => {
@@ -511,7 +518,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 				// research pass: resume is our job, no SDK to lean on).
 				if (reconnectsRef.current < 1) {
 					reconnectsRef.current++;
-					mintFreshToken() // always FRESH — a stale warm token is the likely culprit
+					const retryToken = useDictationRelay ? Promise.resolve(undefined) : mintFreshToken();
+					retryToken
 						.then((t) => {
 							if (gen === genRef.current) openSocket(gen, t, language);
 						})
@@ -566,7 +574,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		// the token runs concurrently with it. 127.0.0.1 is a secure
 		// context, so getUserMedia works without TLS; macOS TCC prompts on
 		// first use.
-		const tokenPromise = warmTokens.mint();
+		const tokenPromise = useDictationRelay ? Promise.resolve(undefined) : warmTokens.mint();
 		tokenPromise.catch(() => {}); // surfaced below; no unhandled rejection
 		const micPromise = navigator.mediaDevices.getUserMedia({
 			audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -624,7 +632,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 			return;
 		}
 		if (gen !== genRef.current) return;
-		let token: string;
+		let token: string | undefined;
 		try {
 			token = await tokenPromise;
 		} catch (e) {
@@ -718,7 +726,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 	// focused plugin control first, otherwise core fallback; Esc always
 	// cancels the actual recording owner rather than the focused widget.
 	useEffect(() => {
-		warmTokens.refresh(); // pre-mint at mount (mitigation D) — silent if keyless
+		if (!useDictationRelay) warmTokens.refresh();
 		return () => {
 			// Navigation cancels capture: invalidate every pending await before
 			// releasing resources, and never append into a different page's input.

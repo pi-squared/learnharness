@@ -1,12 +1,31 @@
 import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { MAX_IMPORT_BODY_BYTES } from "./lib/notes-import-limits.ts";
+import { normalizeBasePath } from "./lib/app-path.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string; homepage: string };
 
+const basePath = normalizeBasePath(process.env.LH_BASE_PATH ?? process.env.NEXT_PUBLIC_BASE_PATH);
+const dictationRelayPort = process.env.LH_DICTATION_RELAY_PORT;
+if (dictationRelayPort && (!/^\d{1,5}$/.test(dictationRelayPort) || Number(dictationRelayPort) < 1 || Number(dictationRelayPort) > 65535)) {
+	throw new Error("LH_DICTATION_RELAY_PORT must be a valid TCP port");
+}
+
 const nextConfig: NextConfig = {
+	basePath,
+	...(dictationRelayPort ? {
+		distDir: ".next-dictation-relay",
+		async rewrites() {
+			return [{ source: "/api/stt/stream", destination: `http://127.0.0.1:${dictationRelayPort}/dictation` }];
+		},
+	} : {}),
 	// Public build metadata only; no new runtime Electron version API.
-	env: { LH_VERSION: pkg.version, LH_HOMEPAGE: pkg.homepage },
+	env: {
+		LH_VERSION: pkg.version,
+		LH_HOMEPAGE: pkg.homepage,
+		NEXT_PUBLIC_BASE_PATH: basePath,
+		NEXT_PUBLIC_LH_DICTATION_RELAY: dictationRelayPort ? "1" : "0",
+	},
 	// Leave multipart headroom above the 25 MiB file allowance. This is a
 	// proxy buffer, not a rejection gate: the import route also bounds reads,
 	// validates actual file bytes and handles incomplete multipart bodies.

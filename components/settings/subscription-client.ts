@@ -1,5 +1,7 @@
 "use client";
 
+import { appFetch as fetch, appPath, stripAppPath } from "@/lib/app-path";
+
 import { useMemo } from "react";
 import type { ChatGPTControlBridge, ChatGPTStatus, NativeSubscriptionControlBridge, NativeSubscriptionProviderId, NativeSubscriptionStatus } from "@/src/core";
 import { useNotifyHub, type createNotifyHub } from "@/components/server-events";
@@ -35,9 +37,9 @@ async function withBrowser<T>(action: () => Promise<Reply<T>>): Promise<T> {
 	try {
 		const reply = await action();
 		if (reply.browserAction) {
-			if (!/^\/api\/subscriptions\/browser\?id=[0-9a-f-]{36}$/.test(reply.browserAction)) throw new Error("Invalid sign-in action.");
+			if (!/^\/api\/subscriptions\/browser\?id=[0-9a-f-]{36}$/.test(stripAppPath(reply.browserAction))) throw new Error("Invalid sign-in action.");
 			if (external) await external(reply.browserAction);
-			else if (tab && !tab.closed) tab.location.href = reply.browserAction;
+			else if (tab && !tab.closed) tab.location.href = appPath(reply.browserAction);
 			else throw new Error("The sign-in tab was closed. Cancel and try again.");
 		} else tab?.close();
 		return reply.value;

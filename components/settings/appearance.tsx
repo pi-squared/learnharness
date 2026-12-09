@@ -1,4 +1,6 @@
 "use client";
+
+import { appFetch as fetch } from "@/lib/app-path";
 /**
  * THE APPEARANCE APPLICATION (thin settings wave, 2026-09-19; theme wave,
  * 2026-11-04): the settings record's appearance section — the active

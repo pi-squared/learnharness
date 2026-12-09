@@ -241,9 +241,30 @@ try {
   group("whole-stroke erase, full erasure sends nothing, Undo and local keyboard Undo");
 
   await button("Pen"); const beforeTouch = await ink();
-  await run(() => { const canvas = document.querySelector(".drawing-pad-ink"), rect = canvas.getBoundingClientRect();
-    canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 900, pointerType: "touch", button: 0, buttons: 1, pressure: .8, clientX: rect.x + 100, clientY: rect.y + 100 })); });
-  assert.equal(await ink(), beforeTouch);
+  const touch = await page.createCDPSession();
+  const touchBox = await (await page.$(".drawing-pad-ink")).boundingBox();
+  await run(() => {
+    document.body.style.minHeight = "200vh";
+    if (document.scrollingElement.scrollHeight <= window.innerHeight) throw new Error("Touch test requires a scrollable page");
+    const canvas = document.querySelector(".drawing-pad-ink");
+    canvas.addEventListener("pointerdown", event => { window.fixture.lastTouchId = event.pointerId; }, { once: true });
+  });
+  const capturedTouch = () => run(() => document.querySelector(".drawing-pad-ink").hasPointerCapture(window.fixture.lastTouchId));
+  const touchX = Math.round(touchBox.x + touchBox.width * .3), touchY = Math.round(touchBox.y + touchBox.height * .8);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: touchX, y: touchY, id: 1 }] });
+  assert.ok(await ink() > beforeTouch, "finger contact starts a stroke");
+  const contactInk = await ink();
+  assert.equal(await capturedTouch(), true);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: touchX - 30, y: touchY - 100, id: 1 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: Math.round(touchBox.x - 10), y: touchY - 110, id: 1 }] });
+  assert.equal(await capturedTouch(), true, "a finger stroke stays captured outside the canvas");
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  assert.equal(await capturedTouch(), false);
+  assert.ok(await ink() > contactInk, "dragging a finger extends the stroke");
+  assert.equal(await run(() => window.scrollY), 0, "drawing does not scroll the page");
+  await run(() => { document.body.style.minHeight = ""; });
+  await touch.detach();
+  await button("Undo"); assert.equal(await ink(), beforeTouch);
   await page.mouse.click(700, 700, { button: "right" }); assert.equal(await ink(), beforeTouch);
   const cdp = await page.createCDPSession(); const box = await (await page.$(".drawing-pad-ink")).boundingBox();
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x + 150, y: box.y + 300, pointerType: "pen", force: 0 });
@@ -251,7 +272,7 @@ try {
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x + 350, y: box.y + 350, buttons: 1, pointerType: "pen", force: .8 });
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x + 350, y: box.y + 350, button: "left", pointerType: "pen", force: 0 });
   assert.ok(await ink() > beforeTouch); await cdp.detach();
-  group("touch and stationary right-click add no ink; browser-generated pressure-pen input draws");
+  group("touch draws without scrolling and keeps capture outside the canvas; stationary right-click and pressure pen retain their behavior");
 
   await button("Clear"); await stroke(); const originalPen = await ink();
   await run(() => document.querySelector(".drawing-pad-ink").addEventListener("pointerdown", event => { window.fixture.lastPenId = event.pointerId; }, { once: true }));

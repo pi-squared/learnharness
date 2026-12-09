@@ -1,4 +1,6 @@
 "use client";
+
+import { appFetch as fetch } from "@/lib/app-path";
 /**
  * THE THEME PICKER (theme wave, 2026-11-04): a grid of theme cards — the
  * presets, then the imported customs, then the dashed "Import JSON" card —
